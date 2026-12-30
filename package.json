@@ -1,0 +1,36 @@
+{
+  "name": "floor-pass",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Floor Pass · Event discovery and guest lists for Indore",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test tests/guestlist.test.mjs",
+    "test:integration": "node --test tests/production.mjs",
+    "typecheck": "tsc --noEmit",
+    "admin-key": "node scripts/admin-key.mjs"
+  },
+  "dependencies": {
+    "@neon/config": "^1.20.2",
+    "@neon/env": "^2.2.3",
+    "jose": "^6.1.0",
+    "lucide-react": "1.31.0",
+    "next": "16.5.3",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "8.23.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "5.9.3"
+  }
+}
