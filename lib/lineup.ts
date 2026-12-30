@@ -1,4 +1,10 @@
-export type Artist = { name: string; genre: string; photo: string; bio?: string };
+export type Artist = {
+  name: string;
+  genre: string;
+  photo: string;
+  bio?: string;
+  headliner?: boolean;
+};
 export type Party = {
   id: string;
   title: string;
@@ -13,6 +19,9 @@ export type Party = {
   description: string;
   sample: boolean;
   hidden?: boolean;
+  allowCancel?: boolean;
+  cancelDate?: string;
+  cancelTime?: string;
 };
 export type Guest = { name: string; phone: string; age: string; gender: string };
 export type Pass = {
@@ -23,6 +32,8 @@ export type Pass = {
   cancelled: number | null;
   promotions: boolean;
   guests: Guest[];
+  canCancel?: boolean;
+  cancelDeadlineLabel?: string;
 };
 export const genders = ["Female", "Male", "Other"];
 export const covers = ["floor", "red", "blue", "amber"].map((name) => "/photos/" + name + ".webp");
@@ -62,7 +73,7 @@ export const samples: Party[] = [
     venue: "District 78, Indore",
     genre: "Hard techno",
     age: 21,
-    lineup: [acts[0], acts[1]],
+    lineup: [acts[0], { ...acts[1], headliner: true }],
     image: covers[0],
     sample: true,
     description:
@@ -77,7 +88,7 @@ export const samples: Party[] = [
     venue: "Vault Club, Indore",
     genre: "Schranz",
     age: 21,
-    lineup: [acts[1]],
+    lineup: [{ ...acts[1], headliner: true }],
     image: covers[1],
     sample: true,
     description:
@@ -92,7 +103,7 @@ export const samples: Party[] = [
     venue: "Orbit Room, Indore",
     genre: "Melodic techno",
     age: 21,
-    lineup: [acts[3], acts[0]],
+    lineup: [{ ...acts[3], headliner: true }, acts[0]],
     image: covers[2],
     sample: true,
     description:
@@ -107,7 +118,7 @@ export const samples: Party[] = [
     venue: "Aero Terrace, Indore",
     genre: "Afro house",
     age: 21,
-    lineup: [acts[2]],
+    lineup: [{ ...acts[2], headliner: true }],
     image: covers[3],
     sample: true,
     description:
@@ -121,11 +132,48 @@ export function artistsOf(list: Party[]) {
       if (!unique.has(a.name.toLowerCase())) unique.set(a.name.toLowerCase(), a);
   return Array.from(unique.values());
 }
+export function headlinersOf(p: Party) {
+  return p.lineup.filter((a) => a.headliner && a.name.trim());
+}
+export function orderedLineup(p: Party) {
+  return [...p.lineup.filter((a) => a.headliner), ...p.lineup.filter((a) => !a.headliner)];
+}
+export function isValidCalendarDate(date: string) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date)) return false;
+  const [y, m, d] = date.split("-").map(Number);
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  return parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d;
+}
 export function when(p: Party) {
   return new Date(p.date + "T" + p.time + ":00+05:30").valueOf();
 }
 export function cutoff(p: Party) {
   return new Date(p.date + "T" + p.until + ":00+05:30").valueOf() + (p.until < p.time ? 86400000 : 0);
+}
+export function cancelCutoff(p: Party): number | null {
+  if (!p.allowCancel || !p.cancelDate || !p.cancelTime) return null;
+  if (!isValidCalendarDate(p.cancelDate) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(p.cancelTime))
+    return null;
+  const ts = new Date(`${p.cancelDate}T${p.cancelTime}:00+05:30`).valueOf();
+  return Number.isFinite(ts) ? ts : null;
+}
+export function canCustomerCancel(p: Party, now = Date.now()): boolean {
+  const deadline = cancelCutoff(p);
+  return deadline !== null && now < deadline;
+}
+export function formatCancelDeadline(p: Party): string {
+  const ts = cancelCutoff(p);
+  if (ts === null) return "";
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(ts)) + " IST"
+  );
 }
 // Keep the demo useful after the initial dates without moving active guest lists.
 export function demoParties(now = Date.now()): Party[] {

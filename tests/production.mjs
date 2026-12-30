@@ -98,7 +98,7 @@ test("Next production server and disposable PostgreSQL schema", { timeout: 60000
   const admin = (await api("admin", 200, { method: "POST", body: { username, password } })).set;
   assert.ok(admin);
   const authHtml = await (await fetch(origin + "/admin", { headers: { cookie: admin } })).text();
-  assert.ok(authHtml.includes("Manage events"), "The signed-in organizer should see the dashboard");
+  assert.ok(authHtml.includes("Manage Floor Pass"), "The signed-in organizer should see the dashboard");
   assert.ok(!authHtml.includes(password));
   const manager = async () => (await api("manage", 200, { cookie: admin })).data;
   const save = async (event) => api("manage", 200, { method: "POST", cookie: admin, body: { event } });
@@ -115,11 +115,21 @@ test("Next production server and disposable PostgreSQL schema", { timeout: 60000
     venue: "Test venue",
     age: 21,
     image: photo,
-    lineup: [{ name: "Local Test", photo }],
+    lineup: [
+      { name: "Opening Act", photo },
+      { name: "Local Headliner", photo, headliner: true },
+    ],
   });
   const event = (await manager()).events[0];
   assert.equal(event.sample, false);
   assert.ok(event.id);
+  assert.equal(event.lineup.find((a) => a.name === "Local Headliner").headliner, true);
+  assert.equal(event.lineup.find((a) => a.name === "Opening Act").headliner, false);
+  await api("manage", 400, {
+    method: "POST",
+    cookie: admin,
+    body: { event: { ...event, id: "", date: "2027-02-29" } },
+  });
   const live = await (await fetch(origin)).text();
   assert.ok(live.includes("Integration Night"), "A saved party should appear on the homepage");
   assert.ok(!live.includes("Nightshift"));
@@ -157,8 +167,37 @@ test("Next production server and disposable PostgreSQL schema", { timeout: 60000
   const patch = (action, cookie, code = 200) =>
     api("passes", code, { method: "PATCH", cookie, body: { id: pass.id, action } });
   await patch("cancel", undefined, 404);
-  await patch("optout", device);
-  assert.equal((await my())[0].promotions, false);
+  // Rule 1: end users cannot opt out of promotions from a pass.
+  await patch("optout", device, 403);
+  assert.equal((await my())[0].promotions, true);
+  // Rule 2: end users cannot cancel when allowCancel is disabled in admin.
+  assert.equal((await my())[0].canCancel, false);
+  await patch("cancel", device, 403);
+  // Enable cancellation with a past cutoff -> still blocked (403).
+  await save({
+    ...event,
+    allowCancel: true,
+    cancelDate: "2020-01-01",
+    cancelTime: "12:00",
+  });
+  assert.equal((await my())[0].canCancel, false);
+  await patch("cancel", device, 403);
+  // Reject cancellation cutoff after guest-list cutoff (400).
+  await api("manage", 400, {
+    method: "POST",
+    cookie: admin,
+    body: {
+      event: { ...event, allowCancel: true, cancelDate: "2099-10-11", cancelTime: "00:00" },
+    },
+  });
+  // Enable cancellation with a future cutoff -> allowed, and promo opt-in stays unchanged (Rule 1).
+  await save({
+    ...event,
+    allowCancel: true,
+    cancelDate: "2099-10-10",
+    cancelTime: "18:00",
+  });
+  assert.equal((await my())[0].canCancel, true);
   await patch("cancel", device);
   assert.ok((await my())[0].cancelled);
   await register(booking(pair, ["09", "12"]));
@@ -183,6 +222,23 @@ test("Next production server and disposable PostgreSQL schema", { timeout: 60000
   assert.deepEqual(simultaneous.map((r) => r.status).sort(), [201, 409]);
   await save({ ...event, hidden: true });
   await register(booking(["Male"], ["17"]), 409);
+  await api("manage", 200, {
+    cookie: admin,
+    method: "POST",
+    body: { action: "visibility", id: event.id, hidden: false },
+  });
+  assert.equal((await manager()).events[0].hidden, false);
+  await api("manage", 200, {
+    cookie: admin,
+    method: "DELETE",
+    body: { id: event.id },
+  });
+  assert.equal((await manager()).events.length, 0);
+  await api("manage", 404, {
+    cookie: admin,
+    method: "DELETE",
+    body: { id: event.id },
+  });
   const out = await api("admin", 200, { cookie: admin, method: "DELETE" });
   assert.equal(out.set, "fp_admin=");
   await api("manage", 403, { cookie: out.set });

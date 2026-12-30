@@ -26,7 +26,7 @@ When the database is connected, the app creates its four `fp_` tables on first u
 - Each guest provides a name, mobile, age and gender. Each phone can hold one active spot per party. Indian mobile numbers are normalized with +91. International numbers need a country code.
 - Solo registration is allowed. For two guests, Guest 2 must be female. Groups of three or more can include multiple men if at least one guest is female, in any position. The website and server both check these rules.
 - Times use Indore local time (IST). A closing time earlier than the start time is treated as the following day. The sample minimum age is 21. Set the correct age for each event.
-- The entry confirmation is required. SMS or WhatsApp promotional consent is optional and applies only to the lead guest's number. **My passes** allows cancellation and withdrawal. The app records consent and does not send messages. Sample opt-ins are labelled as test data.
+- The entry confirmation is required. SMS or WhatsApp promotional consent is optional at registration and applies only to the lead guest's number. End users cannot stop or change promotional consent from a pass. Self-cancellation is only allowed when enabled for that event in `/admin` and before its configured cancellation cutoff (IST). The app records consent and does not send messages. Sample opt-ins are labelled as test data.
 - A private cookie links passes to the registering browser. Guests should save their pass code. Clearing cookies loses browser access. There is no phone verification or recovery by phone.
 
 ## Configuration

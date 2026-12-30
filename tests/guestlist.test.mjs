@@ -1,6 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { samples, submissionError, cleanPhone, cutoff, day, demoParties } from "../lib/lineup.ts";
+import {
+  samples,
+  submissionError,
+  cleanPhone,
+  cutoff,
+  day,
+  demoParties,
+  headlinersOf,
+  isValidCalendarDate,
+  orderedLineup,
+  cancelCutoff,
+  canCustomerCancel,
+  formatCancelDeadline,
+} from "../lib/lineup.ts";
 const p = samples[0];
 test("sample dates roll forward after cutoff with independent guest lists", () => {
   assert.deepEqual(demoParties(cutoff(p) - 1), samples);
@@ -87,4 +100,30 @@ test("IST cutoffs and midnight handled", () => {
   assert.equal(check(data("Female"), cutoff(p) - 1), "");
   assert.ok(check(data("Female"), cutoff(p)));
   assert.equal(new Date(cutoff({ ...p, until: "01:30" })).toISOString(), "2027-01-08T20:00:00.000Z");
+});
+test("calendar date validation rejects rolled-over dates", () => {
+  assert.equal(isValidCalendarDate("2027-01-08"), true);
+  assert.equal(isValidCalendarDate("2028-02-29"), true);
+  assert.equal(isValidCalendarDate("2027-02-29"), false);
+  assert.equal(isValidCalendarDate("2027-02-30"), false);
+  assert.equal(isValidCalendarDate("2027-04-31"), false);
+});
+test("headliners are extracted and ordered first", () => {
+  assert.equal(headlinersOf(samples[0]).length, 1);
+  assert.equal(headlinersOf(samples[0])[0].name, "KØRE");
+  assert.equal(orderedLineup(samples[0])[0].name, "KØRE");
+});
+test("customer pass cancellation requires admin toggle and valid cutoff", () => {
+  assert.equal(cancelCutoff(p), null);
+  assert.equal(canCustomerCancel(p, 0), false);
+  const cancellable = { ...p, allowCancel: true, cancelDate: "2027-01-08", cancelTime: "18:00" };
+  const deadline = cancelCutoff(cancellable);
+  assert.equal(new Date(deadline).toISOString(), "2027-01-08T12:30:00.000Z");
+  assert.equal(canCustomerCancel(cancellable, deadline - 1), true);
+  assert.equal(canCustomerCancel(cancellable, deadline), false);
+  assert.equal(canCustomerCancel(cancellable, deadline + 1), false);
+  assert.match(formatCancelDeadline(cancellable), /IST$/);
+  const badDate = { ...p, allowCancel: true, cancelDate: "2027-02-29", cancelTime: "18:00" };
+  assert.equal(cancelCutoff(badDate), null);
+  assert.equal(canCustomerCancel(badDate, 0), false);
 });

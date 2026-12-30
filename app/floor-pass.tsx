@@ -10,12 +10,24 @@ import {
   MapPin,
   Menu,
   SlidersHorizontal,
+  Star,
   Ticket,
   X,
   UserRound,
 } from "lucide-react";
 import type { Artist, Party, Pass } from "@/lib/lineup";
-import { artistsOf, day, clock, groupTerms, cancellation } from "@/lib/lineup";
+import {
+  artistsOf,
+  canCustomerCancel,
+  cancelCutoff,
+  day,
+  clock,
+  formatCancelDeadline,
+  groupTerms,
+  cancellation,
+  headlinersOf,
+  orderedLineup,
+} from "@/lib/lineup";
 import { SampleNotice } from "./sample-notice";
 import { Signup, Wallet } from "./guestlist";
 
@@ -105,6 +117,7 @@ function Avatar({ artist }: { artist: Artist }) {
   );
 }
 function EventCard({ party, show }: { party: Party; show: (p: Party) => void }) {
+  const ordered = orderedLineup(party);
   return (
     <button className="party-card" onClick={() => show(party)}>
       <div className="poster">
@@ -119,7 +132,21 @@ function EventCard({ party, show }: { party: Party; show: (p: Party) => void }) 
         <h3>{party.title}</h3>
         <span>{party.age}+</span>
       </div>
-      <p>{party.lineup.map((a) => a.name).join("  ·  ")}</p>
+      <p>
+        {ordered.map((a, i) => (
+          <span key={`${a.name}-${i}`}>
+            {i > 0 && "  ·  "}
+            {a.headliner ? (
+              <span className="headliner-inline">
+                <Star size={12} fill="currentColor" />
+                {a.name}
+              </span>
+            ) : (
+              a.name
+            )}
+          </span>
+        ))}
+      </p>
       <p className="small-line">
         <MapPin size={15} />
         {party.venue}
@@ -146,14 +173,20 @@ function Detail({ p, show }: { p: Party; show: (panel: Panel) => void }) {
         {p.description && <p className="paragraph">{p.description}</p>}
         <h3 className="subhead">Lineup</h3>
         <div className="roster">
-          {p.lineup.map((a) => (
+          {orderedLineup(p).map((a, i) => (
             <button
               className="small-party"
-              key={a.name}
+              key={`${a.name}-${i}`}
               onClick={() => show({ type: "artist", artist: a })}
             >
               <Avatar artist={a} />
               <strong>{a.name}</strong>
+              {a.headliner && (
+                <span className="headliner-badge">
+                  <Star size={11} fill="currentColor" />
+                  Headliner
+                </span>
+              )}
               <span>{a.genre}</span>
             </button>
           ))}
@@ -161,7 +194,13 @@ function Detail({ p, show }: { p: Party; show: (panel: Panel) => void }) {
         <h3 className="subhead">Entry</h3>
         <p className="paragraph">
           Guest list closes at {clock(p.until)} IST{p.until < p.time ? " the following day" : ""}. Bring
-          a valid photo ID. {groupTerms} {cancellation}
+          a valid photo ID.{" "}
+          {canCustomerCancel(p)
+            ? `Self-cancellation is allowed until ${formatCancelDeadline(p)}.`
+            : cancelCutoff(p) !== null
+              ? `Self-cancellation closed on ${formatCancelDeadline(p)}.`
+              : "Passes cannot be cancelled after registration."}{" "}
+          {groupTerms} {cancellation}
         </p>
         <button className="primary block" onClick={() => show({ type: "signup", party: p })}>
           <Ticket />
@@ -209,8 +248,9 @@ function InfoPanel({ privacy }: { privacy: boolean }) {
           </p>
           <h3>Promotions</h3>
           <p>
-            Only the lead guest can opt in for their number. Leaving the box unticked won’t affect
-            registration. Withdraw consent in My passes. Cancelling a pass also withdraws its opt-in.
+            Only the lead guest can opt in for their number during registration. Leaving the box
+            unticked won’t affect registration. Promotional consent cannot be changed or stopped
+            from a pass once registered.
           </p>
           <h3>Your passes</h3>
           <p>
@@ -232,7 +272,8 @@ function InfoPanel({ privacy }: { privacy: boolean }) {
           </p>
           <h3>Changes & cancellations</h3>
           <p>
-            You can cancel a booking under My passes and register again while the list is open.{" "}
+            Passes can only be cancelled in My passes when cancellation is enabled by the organizer
+            and before the event’s cancellation cutoff. Otherwise, passes are non-cancellable.{" "}
             {cancellation} The venue has final say on admission.
           </p>
         </>
@@ -373,6 +414,15 @@ export function FloorPass({ initial: list, owner }: { initial: Party[]; owner: b
                 </div>
                 <h1 className={first.title.length > 12 ? "long" : ""}>{first.title}</h1>
                 <PartyMeta party={first} />
+                {headlinersOf(first).length > 0 && (
+                  <div className="hero-headliner">
+                    <Star size={14} fill="currentColor" />
+                    <span>
+                      Headliner:{" "}
+                      <strong>{headlinersOf(first).map((a) => a.name).join(" · ")}</strong>
+                    </span>
+                  </div>
+                )}
                 <div className="hero-ctas">
                   <button className="primary" onClick={() => show({ type: "signup", party: first })}>
                     <Ticket />

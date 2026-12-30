@@ -17,6 +17,7 @@ import {
 } from "@/lib/lineup";
 import { message, request } from "./request";
 import { SampleNotice } from "./sample-notice";
+import { PassCard } from "./pass-card";
 
 export function Signup({ party: p, done }: { party: Party; done: (pass: Pass) => void }) {
   const [guests, setGuests] = useState<Guest[]>([emptyGuest()]),
@@ -226,8 +227,8 @@ export function Signup({ party: p, done }: { party: Party; done: (pass: Pass) =>
           </label>
         </div>
         <p className="rules bottom-note">
-          {cancellation} Bring photo ID. The organizer uses guest details to manage entry. You can
-          withdraw promotional consent in My passes.
+          {cancellation} Bring photo ID. The organizer uses guest details to manage entry.
+          Promotional consent is optional at registration.
         </p>
         {failure && (
           <div role="alert" className="issue">
@@ -263,11 +264,11 @@ export function Wallet({ recent, browse }: { recent?: Pass; browse: () => void }
   useEffect(() => {
     if (!recent) void reload();
   }, [recent]);
-  async function change(id: string, action: "optout" | "cancel") {
+  async function change(id: string) {
     working(true);
     setProblem("");
     try {
-      const data = await request<{ passes: Pass[] }>("passes", "PATCH", { action, id });
+      const data = await request<{ passes: Pass[] }>("passes", "PATCH", { action: "cancel", id });
       setPasses(recent ? data.passes.filter((x) => x.id === id) : data.passes);
       ask("");
     } catch (e) {
@@ -293,7 +294,7 @@ export function Wallet({ recent, browse }: { recent?: Pass; browse: () => void }
         )}
       </div>
       <h2 id="panel-title">
-        {successful ? (recent.party.sample ? "Sample pass" : "You’re on the list") : "My passes"}
+        {successful ? `${recent.party.title} Pass` : "My passes"}
       </h2>
       {successful && (
         <p className="paragraph">
@@ -314,58 +315,46 @@ export function Wallet({ recent, browse }: { recent?: Pass; browse: () => void }
           Your next guest-list pass will appear here.
         </div>
       )}
-      {passes?.map(({ id, pass, party: p, promotions, guests, cancelled }) => (
-        <div key={id} className="ticket-wrap">
-          <div className={"pass-body " + (cancelled ? "cancelled" : "")}>
-            <div className="row-between">
-              <img alt="Floor Pass" src="/fp.svg" />
-              <b>{cancelled ? "Cancelled" : p.sample ? "Sample only" : "Guest list"}</b>
-            </div>
-            <h3>{p.title}</h3>
-            <p>
-              {day(p, true)} · {clock(p.time)}
-            </p>
-            <p>{p.venue}</p>
-            <div className="admit">
-              <strong>
-                {guests.length} {guests.length > 1 ? "guests" : "guest"}
-              </strong>
-              {guests.map((g, i) => (
-                <div key={i}>
-                  {g.name} <span>{g.phone}</span>
-                </div>
-              ))}
-            </div>
-            <div className="stub">
-              <span>{pass}</span>
-              <span>
-                {p.age}+ · Arrive by {clock(p.until)}
-              </span>
-            </div>
-          </div>
-          {!cancelled && (
+      {passes?.map((item) => (
+        <div key={item.id} className="ticket-wrap">
+          <PassCard pass={item} />
+          {!item.cancelled && (
             <div className="manage-pass">
-              {promotions && (
-                <button className="textbtn" disabled={busy} onClick={() => change(id, "optout")}>
-                  Stop promotions
-                </button>
-              )}
-              {confirm === id ? (
-                <div className="confirm">
-                  Cancel this entire booking?
-                  <div>
-                    <button disabled={busy} className="remove" onClick={() => change(id, "cancel")}>
-                      Yes, cancel
-                    </button>
-                    <button disabled={busy} className="textbtn" onClick={() => ask("")}>
-                      Keep pass
-                    </button>
+              {item.canCancel ? (
+                confirm === item.id ? (
+                  <div className="confirm">
+                    Cancel this entire booking?
+                    <div>
+                      <button
+                        disabled={busy}
+                        className="remove"
+                        onClick={() => change(item.id)}
+                      >
+                        Yes, cancel
+                      </button>
+                      <button disabled={busy} className="textbtn" onClick={() => ask("")}>
+                        Keep pass
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    {item.cancelDeadlineLabel && (
+                      <span className="cancel-note">
+                        Cancellation open until {item.cancelDeadlineLabel}
+                      </span>
+                    )}
+                    <button className="muted-btn" onClick={() => ask(item.id)}>
+                      Cancel pass
+                    </button>
+                  </>
+                )
               ) : (
-                <button className="muted-btn" onClick={() => ask(id)}>
-                  Cancel pass
-                </button>
+                <span className="cancel-note">
+                  {item.cancelDeadlineLabel
+                    ? `Cancellation closed (${item.cancelDeadlineLabel})`
+                    : "Non-cancellable pass"}
+                </span>
               )}
             </div>
           )}
