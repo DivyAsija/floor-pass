@@ -98,7 +98,7 @@ test("Next production server and disposable PostgreSQL schema", { timeout: 60000
   const admin = (await api("admin", 200, { method: "POST", body: { username, password } })).set;
   assert.ok(admin);
   const authHtml = await (await fetch(origin + "/admin", { headers: { cookie: admin } })).text();
-  assert.ok(authHtml.includes("Manage Floor Pass"), "The signed-in organizer should see the dashboard");
+  assert.ok(authHtml.includes("Loading Floor Pass CRM"), "The signed-in organizer should see the CRM dashboard");
   assert.ok(!authHtml.includes(password));
   const manager = async () => (await api("manage", 200, { cookie: admin })).data;
   const save = async (event) => api("manage", 200, { method: "POST", cookie: admin, body: { event } });

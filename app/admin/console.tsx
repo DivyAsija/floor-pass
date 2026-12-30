@@ -2,10 +2,12 @@
 import { useState, type FormEvent } from "react";
 import { Manager } from "../manager";
 import { request, message } from "../request";
-import { LockKeyhole, LogOut } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
+
 export function Console({ signedIn, configured }: { signedIn: boolean; configured: boolean }) {
   const [problem, error] = useState(""),
     [busy, wait] = useState(false);
+
   async function submit(e?: FormEvent<HTMLFormElement>) {
     e?.preventDefault();
     wait(true);
@@ -25,6 +27,20 @@ export function Console({ signedIn, configured }: { signedIn: boolean; configure
       wait(false);
     }
   }
+
+  if (signedIn) {
+    return (
+      <main className="crm-root">
+        {problem && (
+          <div role="alert" className="issue crm-global-alert">
+            {problem}
+          </div>
+        )}
+        <Manager onSignOut={() => submit()} signingOut={busy} />
+      </main>
+    );
+  }
+
   return (
     <main className="admin-screen">
       <div className="wrap admin-nav">
@@ -34,74 +50,57 @@ export function Console({ signedIn, configured }: { signedIn: boolean; configure
         </a>
         <div className="actions">
           <a href="/">View site</a>
-          {signedIn && (
-            <button className="my-passes" disabled={busy} onClick={() => submit()}>
-              <LogOut size={16} />
-              Sign out
-            </button>
-          )}
         </div>
       </div>
-      {signedIn ? (
-        <div className="panel admin-content">
-          {problem && (
-            <div role="alert" className="issue">
-              {problem}
-            </div>
-          )}
-          <Manager />
-        </div>
-      ) : (
-        <form className="panel admin-content login" onSubmit={submit}>
-          <div className="inset">
-            <div className="eyebrow">
-              <LockKeyhole size={18} />
-              Floor Pass
-            </div>
-            <h2>Organizer login</h2>
-            {!configured ? (
-              <p className="notice">
-                Setup is incomplete. Set DATABASE_URL, FLOORPASS_ADMIN_USER and
-                FLOORPASS_ADMIN_PASSWORD (at least 8 characters), then restart or redeploy. See the
-                included README for details.
-              </p>
-            ) : (
-              <>
-                <label className="field">
-                  Username
-                  <input
-                    type="text"
-                    required
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    name="username"
-                    placeholder="Enter your username"
-                  />
-                </label>
-                <label className="field">
-                  Password
-                  <input
-                    type="password"
-                    required
-                    autoComplete="current-password"
-                    name="password"
-                    placeholder="Enter your password"
-                  />
-                </label>
-                {problem && (
-                  <div role="alert" className="issue">
-                    {problem}
-                  </div>
-                )}
-                <button className="primary block" disabled={busy}>
-                  {busy ? "Signing in…" : "Sign in"}
-                </button>
-              </>
-            )}
+      <form className="panel admin-content login" onSubmit={submit}>
+        <div className="inset">
+          <div className="eyebrow">
+            <LockKeyhole size={18} />
+            Floor Pass CRM
           </div>
-        </form>
-      )}
+          <h2>Organizer login</h2>
+          {!configured ? (
+            <p className="notice">
+              Setup is incomplete. Set DATABASE_URL, FLOORPASS_ADMIN_USER and
+              FLOORPASS_ADMIN_PASSWORD (at least 8 characters), then restart or redeploy. See the
+              included README for details.
+            </p>
+          ) : (
+            <>
+              <label className="field">
+                Username
+                <input
+                  type="text"
+                  required
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  name="username"
+                  placeholder="Enter your username"
+                />
+              </label>
+              <label className="field">
+                Password
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  name="password"
+                  placeholder="Enter your password"
+                />
+              </label>
+              {problem && (
+                <div role="alert" className="issue">
+                  {problem}
+                </div>
+              )}
+              <button className="primary block" disabled={busy}>
+                {busy ? "Signing in…" : "Sign in"}
+              </button>
+            </>
+          )}
+        </div>
+      </form>
     </main>
   );
 }
